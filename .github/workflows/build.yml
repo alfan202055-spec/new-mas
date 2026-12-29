@@ -1,0 +1,34 @@
+name: Build Ojii Bot
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o bot-ojii.zip
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - name: Build mesin bot
+        run: |
+          export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME
+          export PATH=$PATH:$(go env GOPATH)/bin
+          cd core
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          go get go.mau.fi/whatsmeow@latest golang.org/x/mobile/bind@latest
+          go mod tidy
+          go get golang.org/x/mobile/bind@latest
+          gomobile init
+          mkdir -p ../app/libs
+          gomobile bind -target=android/arm64,android/arm -androidapi 26 -o ../app/libs/ojii.aar .
+      - run: gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OjiiBot-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
